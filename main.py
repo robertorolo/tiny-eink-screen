@@ -8,6 +8,7 @@
 
 import gc
 
+import framebuf
 import network
 import urequests
 import utime
@@ -170,9 +171,16 @@ def get_next_trains():
 
 # --- Rendering --------------------------------------------------------------
 
+_font = framebuf.FrameBuffer(bytearray(8), 8, 8, framebuf.MONO_HLSB)
+
+
 def fit(s, n):
     if len(s) <= n:
         return s
+    cut = s[: n + 1]
+    space = cut.rfind(" ")
+    if space > 0:
+        return cut[:space]
     return s[: n - 1] + "."
 
 
@@ -186,11 +194,22 @@ def money(v):
     return "$" + out
 
 
-def chip(fb, x, y, s):
-    w = len(s) * 8 + 4
-    fb.fill_rect(x, y, w, 12, 0x00)
-    fb.text(s, x + 2, y + 2, 0xFF)
-    return w
+def right_x(s, scale=1, margin=4):
+    return 250 - len(s) * 8 * scale - margin
+
+
+def big_text(fb, s, x, y, color, scale=2):
+    """Draw text scaled up, using the built-in 8x8 font as the master."""
+    advance = 8 * scale - (scale - 1)  # keep the letter gap at ~1px
+    for i, ch in enumerate(s):
+        _font.fill(0)
+        _font.text(ch, 0, 0, 1)
+        ox = x + i * advance
+        for py in range(8):
+            row = y + py * scale
+            for px in range(8):
+                if _font.pixel(px, py):
+                    fb.fill_rect(ox + px * scale, row, scale, scale, color)
 
 
 def draw(epd, btc, weather, trains_state):
@@ -200,56 +219,52 @@ def draw(epd, btc, weather, trains_state):
     red.fill(0xFF)
 
     # Bitcoin
-    black.text("BTC / USD (CG)", 4, 10, 0x00)
+    black.text("BTC / USD", 4, 2, 0x00)
     if btc is None:
-        chip(black, 4, 20, "BTC UNAVAILABLE")
+        big_text(black, "N/A", 4, 10, 0x00, 3)
     else:
         price, change = btc
-        w = chip(black, 4, 20, money(price))
-        sign = "+" if change >= 0 else "-"
-        txt = "%s%.2f%% 24h" % (sign, abs(change))
-        if change < 0:
-            red.text(txt, 6 + w, 22, 0x00)
-        else:
-            black.text(txt, 6 + w, 22, 0x00)
+        text = money(price)
+        big_text(black, text, 4, 10, 0x00, 3 if len(text) <= 9 else 2)
+        pct = "%+.1f%%" % change
+        (red if change < 0 else black).text(pct, right_x(pct), 2, 0x00)
 
-    black.hline(0, 36, 250, 0x00)
+    black.hline(0, 38, 250, 0x00)
 
     # Weather
-    black.text("WEATHER - NEMOURS", 4, 40, 0x00)
+    black.text("NEMOURS", 4, 40, 0x00)
     if weather is None:
-        chip(black, 4, 50, "WEATHER UNAVAILABLE")
+        black.text("UNAVAILABLE", right_x("UNAVAILABLE"), 40, 0x00)
+        big_text(black, "--.-C", 4, 48, 0x00, 3)
     else:
-        temp, hum, desc, wind = weather
-        chip(black, 4, 50, "%.1fC" % temp)
-        black.text(fit(desc, 18), 46, 52, 0x00)
-        black.text("RH %d%% WIND %.1f m/s OWM" % (hum, wind), 46, 62, 0x00)
+        temp, _hum, desc, _wind = weather
+        desc = fit(desc.upper(), 22)
+        black.text(desc, right_x(desc), 40, 0x00)
+        big_text(black, "%.1fC" % temp, 4, 48, 0x00, 3)
 
-    black.hline(0, 74, 250, 0x00)
+    black.hline(0, 76, 250, 0x00)
 
-    # Next trains
-    black.text("TRAINS -> PARIS", 4, 78, 0x00)
+    # Next train
+    black.text("NEXT TRAIN", 4, 78, 0x00)
+    if trains_state["stamp"]:
+        label = ("OLD " if trains_state["old"] else "") + trains_state["stamp"]
+        black.text(label, right_x(label), 78, 0x00)
+
     trains = trains_state["list"]
-    stamp = trains_state["stamp"]
-    if stamp:
-        label = ("OLD " if trains_state["old"] else "UPD ") + stamp
-        black.text(label, 250 - len(label) * 8 - 2, 78, 0x00)
-
     if trains:
-        for i, t in enumerate(trains):
-            y = 88 + i * 15
-            chip(black, 4, y, t["time"])
-            black.text("VOIE " + t["voie"], 56, y + 2, 0x00)
-            if t["delay"] >= 60:
-                red.text("+%dm" % (t["delay"] // 60), 110, y + 2, 0x00)
-            elif t["delay"] <= -60:
-                red.text("%dm" % (t["delay"] // 60), 110, y + 2, 0x00)
-            else:
-                black.text("ON TIME", 110, y + 2, 0x00)
+        t = trains[0]
+        big_text(black, t["time"], 4, 88, 0x00, 3)
+        black.text("VOIE " + t["voie"], 132, 90, 0x00)
+        if t["delay"] >= 60:
+            red.text("+%dm" % (t["delay"] // 60), 132, 101, 0x00)
+        elif t["delay"] <= -60:
+            red.text("%dm" % (t["delay"] // 60), 132, 101, 0x00)
+        else:
+            black.text("ON TIME", 132, 101, 0x00)
     elif trains_state["ok"]:
-        chip(black, 4, 88, "NO TRAINS NEXT 3H")
+        big_text(black, "NONE NEXT 3H", 4, 92, 0x00, 2)
     else:
-        chip(black, 4, 88, "TRAIN DATA OFFLINE")
+        big_text(black, "TRAIN OFFLINE", 4, 92, 0x00, 2)
 
     epd.display()
 

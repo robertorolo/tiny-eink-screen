@@ -5,7 +5,7 @@ shows a small personal dashboard, refreshed every 2 minutes:
 
 - **BTC / USD** price and 24 h change (CoinGecko)
 - **Weather** in Nemours, France (OpenWeatherMap)
-- **Next two trains** from Nemours–Saint-Pierre to Paris Gare de Lyon
+- **Next train** from Nemours–Saint-Pierre to Paris Gare de Lyon
   (Train Nomade API, SNCF open data)
 
 ## Hardware
@@ -25,6 +25,20 @@ The driver uses the HAT's default Pico pinout:
 | BUSY | 13 |
 | SPI1 SCK | 10 |
 | SPI1 MOSI | 11 |
+
+## Display
+
+Three bands, each with a large value drawn at 3× the built-in 8×8 font so it
+can be read from a couple of metres away:
+
+| Band | Large value | Small text |
+| --- | --- | --- |
+| Bitcoin | price | 24 h change (red when negative) |
+| Weather | temperature | sky description |
+| Train | next departure time | voie, punctuality, feed update time |
+
+Humidity, wind, the second train and the source notes were dropped to keep the
+panel uncluttered.
 
 ## Setup
 
