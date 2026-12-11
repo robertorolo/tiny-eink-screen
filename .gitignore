@@ -1,0 +1,7 @@
+# Credentials
+secrets.py
+
+# Python
+__pycache__/
+*.pyc
+.venv/
