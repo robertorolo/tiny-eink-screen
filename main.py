@@ -172,9 +172,10 @@ def get_next_trains():
 # --- Rendering --------------------------------------------------------------
 
 # The 2.13" panel shows 122 of the 128 rows the driver rounds up to, and the
-# 6 rounding rows fall outside the visible area at the top. Everything is
-# offset by this much so nothing gets clipped.
-TOP = 6
+# 6 rounding rows fall outside the visible area at the top. The layout is
+# offset so the drawn block sits centred in the 122 visible rows (~6 px of
+# margin above and below the ink).
+TOP = 10
 
 _font = framebuf.FrameBuffer(bytearray(8), 8, 8, framebuf.MONO_HLSB)
 
