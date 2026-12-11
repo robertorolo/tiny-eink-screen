@@ -171,6 +171,11 @@ def get_next_trains():
 
 # --- Rendering --------------------------------------------------------------
 
+# The 2.13" panel shows 122 of the 128 rows the driver rounds up to, and the
+# 6 rounding rows fall outside the visible area at the top. Everything is
+# offset by this much so nothing gets clipped.
+TOP = 6
+
 _font = framebuf.FrameBuffer(bytearray(8), 8, 8, framebuf.MONO_HLSB)
 
 
@@ -219,52 +224,52 @@ def draw(epd, btc, weather, trains_state):
     red.fill(0xFF)
 
     # Bitcoin
-    black.text("BTC / USD", 4, 2, 0x00)
+    black.text("BTC / USD", 4, 2 + TOP, 0x00)
     if btc is None:
-        big_text(black, "N/A", 4, 10, 0x00, 3)
+        big_text(black, "N/A", 4, 10 + TOP, 0x00, 3)
     else:
         price, change = btc
         text = money(price)
-        big_text(black, text, 4, 10, 0x00, 3 if len(text) <= 9 else 2)
+        big_text(black, text, 4, 10 + TOP, 0x00, 3 if len(text) <= 9 else 2)
         pct = "%+.1f%%" % change
-        (red if change < 0 else black).text(pct, right_x(pct), 2, 0x00)
+        (red if change < 0 else black).text(pct, right_x(pct), 2 + TOP, 0x00)
 
-    black.hline(0, 38, 250, 0x00)
+    black.hline(0, 40 + TOP, 250, 0x00)
 
     # Weather
-    black.text("NEMOURS", 4, 40, 0x00)
+    black.text("NEMOURS", 4, 44 + TOP, 0x00)
     if weather is None:
-        black.text("UNAVAILABLE", right_x("UNAVAILABLE"), 40, 0x00)
-        big_text(black, "--.-C", 4, 48, 0x00, 3)
+        black.text("UNAVAILABLE", right_x("UNAVAILABLE"), 44 + TOP, 0x00)
+        big_text(black, "--.-C", 4, 52 + TOP, 0x00, 3)
     else:
         temp, _hum, desc, _wind = weather
         desc = fit(desc.upper(), 22)
-        black.text(desc, right_x(desc), 40, 0x00)
-        big_text(black, "%.1fC" % temp, 4, 48, 0x00, 3)
+        black.text(desc, right_x(desc), 44 + TOP, 0x00)
+        big_text(black, "%.1fC" % temp, 4, 52 + TOP, 0x00, 3)
 
-    black.hline(0, 76, 250, 0x00)
+    black.hline(0, 80 + TOP, 250, 0x00)
 
     # Next train
-    black.text("NEXT TRAIN", 4, 78, 0x00)
+    black.text("NEXT TRAIN", 4, 82 + TOP, 0x00)
     if trains_state["stamp"]:
         label = ("OLD " if trains_state["old"] else "") + trains_state["stamp"]
-        black.text(label, right_x(label), 78, 0x00)
+        black.text(label, right_x(label), 82 + TOP, 0x00)
 
     trains = trains_state["list"]
     if trains:
         t = trains[0]
-        big_text(black, t["time"], 4, 88, 0x00, 3)
-        black.text("VOIE " + t["voie"], 132, 90, 0x00)
+        big_text(black, t["time"], 4, 92 + TOP, 0x00, 3)
+        black.text("VOIE " + t["voie"], 132, 94 + TOP, 0x00)
         if t["delay"] >= 60:
-            red.text("+%dm" % (t["delay"] // 60), 132, 101, 0x00)
+            red.text("+%dm" % (t["delay"] // 60), 132, 105 + TOP, 0x00)
         elif t["delay"] <= -60:
-            red.text("%dm" % (t["delay"] // 60), 132, 101, 0x00)
+            red.text("%dm" % (t["delay"] // 60), 132, 105 + TOP, 0x00)
         else:
-            black.text("ON TIME", 132, 101, 0x00)
+            black.text("ON TIME", 132, 105 + TOP, 0x00)
     elif trains_state["ok"]:
-        big_text(black, "NONE NEXT 3H", 4, 92, 0x00, 2)
+        big_text(black, "NONE NEXT 3H", 4, 94 + TOP, 0x00, 2)
     else:
-        big_text(black, "TRAIN OFFLINE", 4, 92, 0x00, 2)
+        big_text(black, "TRAIN OFFLINE", 4, 94 + TOP, 0x00, 2)
 
     epd.display()
 
